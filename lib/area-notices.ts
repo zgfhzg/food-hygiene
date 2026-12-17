@@ -3,5 +3,5 @@ export type AreaNotices = {
  regions:string[];
  uncovered:string[];
  items:AreaNotice[];
- sources:{name:string;state:'ok'|'restricted'|'unavailable';cached:boolean;checkedAt:string;region?:string}[];
+ sources:{name:string;url:string;state:'ok'|'restricted'|'unavailable';cached:boolean;checkedAt:string;region?:string}[];
 };

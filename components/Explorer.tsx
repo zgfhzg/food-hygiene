@@ -8,7 +8,7 @@ import {categories,issues,cities,colors,notice,prefectures,status,statuses,km,ty
 import {FoodIcon,IssueIcon} from './Icons';
 import type {Bounds,View,MapMode} from './MapView';
 import Intake from './Intake';
-import AreaNoticeDialog from './AreaNoticeDialog';
+import AreaNoticeResults from './AreaNoticeResults';
 import type {AreaNotices} from '../lib/area-notices';
 import Insights from './Insights';
 const MapView=dynamic(()=>import('./MapView'),{ssr:false,loading:()=> <div className="map-view map-loading"/>});
@@ -97,11 +97,14 @@ function Dashboard({demo,initial,configured,geocoder}:{demo:boolean;initial:Inci
  function fly(lng:number,lat:number,zoom:number){setTab('map');setFocus({lng,lat,zoom,key:Date.now()});}
  function choose(id:string,pan=false){setSelected(id);setSuggest(false);if(pan){const p=all.find(i=>i.place.id===id)?.place;if(p)fly(p.lng,p.lat,Math.max(8,focus?.zoom??0));}}
  function search(value=query){
-  const term=value.trim();setSuggest(false);
+  const term=value.trim();setSuggest(false);setNoticeArea(undefined);
   if(!term)return;
   setQuery(term);setHistory(h=>[term,...h.filter(x=>x!==term)].slice(0,6));
-  const city=cities.find(c=>c.slice(0,3).some(n=>String(n).toLowerCase()===term.toLowerCase()));
-  if(city)fly(city[3],city[4],8);
+  const exact=cities.find(c=>c.slice(0,3).some(n=>String(n).toLowerCase()===term.toLowerCase()));
+  const partial=cities.filter(c=>c.slice(0,3).some(n=>String(n).toLowerCase().startsWith(term.toLowerCase())));
+  const city=exact??(partial.length===1?partial[0]:undefined);
+  if(city){setQuery(city[lang]);fly(city[3],city[4],8);}
+  setCollapsed(false);setSheet(true);
  }
  function locate(){
   if(!navigator.geolocation){setMessage(t('위치 기능을 사용할 수 없습니다.','位置情報を利用できません。','Geolocation is unavailable.'));return;}
@@ -113,7 +116,7 @@ function Dashboard({demo,initial,configured,geocoder}:{demo:boolean;initial:Inci
   url.searchParams.set('lng',v.lng.toFixed(5));url.searchParams.set('lat',v.lat.toFixed(5));url.searchParams.set('z',v.zoom.toFixed(2));
   window.history.replaceState(null,'',url);
  }
- function changeTab(value:Tab){setTab(value);setSelected(undefined);setSuggest(false);}
+ function changeTab(value:Tab){setTab(value);setSelected(undefined);setSuggest(false);setNoticeArea(undefined);}
  async function share(id:string){
   const url=new URL(location.href);url.searchParams.set('place',id);
   try{await navigator.clipboard.writeText(url.toString());setMessage(t('링크를 복사했습니다.','リンクをコピーしました。','Link copied.'));}
@@ -153,7 +156,7 @@ function Dashboard({demo,initial,configured,geocoder}:{demo:boolean;initial:Inci
  return <div className="app">
   <header className="header">
    <button className="brand" onClick={()=>changeTab('map')} aria-label="Japan Food Watch"><span className="brand-icon"><Utensils size={21}/></span><span><b>Japan Food <em>Watch</em></b><small>{t('일본 음식점 위생지도','日本食品衛生マップ','Japan food hygiene map')}</small></span></button>
-   <div className="search-box"><form role="search" onSubmit={e=>{e.preventDefault();search();}}><Search size={19}/><input aria-label={t('통합 검색','検索','Search')} placeholder={t('음식점, 지역, 주소 검색','店舗・地域・住所を検索','Search restaurants, cities, addresses')} value={query} onChange={e=>{setQuery(e.target.value);setSuggest(true);}} onFocus={()=>setSuggest(true)} onKeyDown={e=>{if(e.key==='Escape')setSuggest(false);}} onBlur={e=>{if(!e.currentTarget.form?.parentElement?.contains(e.relatedTarget))setSuggest(false);}}/><button type={query?'button':'submit'} aria-label={query?t('검색 지우기','検索をクリア','Clear search'):t('검색','検索','Search')} onClick={query?()=>{setQuery('');setSuggest(false);}:undefined}>{query?<X size={15}/>:<span>↵</span>}</button></form>
+   <div className="search-box"><form role="search" onSubmit={e=>{e.preventDefault();search();}}><Search size={19}/><input aria-label={t('통합 검색','検索','Search')} placeholder={t('음식점, 지역, 주소 검색','店舗・地域・住所を検索','Search restaurants, cities, addresses')} value={query} onChange={e=>{setQuery(e.target.value);setNoticeArea(undefined);setSuggest(true);}} onFocus={()=>setSuggest(true)} onKeyDown={e=>{if(e.key==='Escape')setSuggest(false);}} onBlur={e=>{if(!e.currentTarget.form?.parentElement?.contains(e.relatedTarget))setSuggest(false);}}/>{query&&<button type="button" aria-label={t('검색 지우기','検索をクリア','Clear search')} onClick={()=>{setQuery('');setSuggest(false);}}><X size={15}/></button>}<button className="search-submit" type="submit" aria-label={t('검색','検索','Search')}><Search size={16}/></button></form>
     {suggest&&<div className="suggestions">
      {debounced? <>{locationResults.map(c=><button key={c[2]} onClick={()=>search(c[lang])}><MapPin size={16}/>{c[lang]}<small>{c[1]}</small></button>)}{Array.from(new Map(matching.map(i=>[i.place.id,i])).values()).slice(0,5).map(i=><button key={i.id} onClick={()=>choose(i.place.id,true)}><FoodIcon category={i.place.category} size={18}/>{i.place.name[lang]}</button>)}{(geo.data??[]).map(hit=><button key={hit.place_name} onClick={()=>{setHistory(h=>[hit.place_name,...h.filter(x=>x!==hit.place_name)].slice(0,6));setQuery('');setSuggest(false);fly(hit.center[0],hit.center[1],13);}}><MapPin size={15}/>{hit.place_name}</button>)}{!locationResults.length&&!matching.length&&!geo.data?.length&&<p>{empty}</p>}</>:<><p>{history.length?t('최근 검색','検索履歴','Recent searches'):t('주요 도시','主要都市','Popular cities')}</p>{(history.length?history:cities.slice(0,5).map(c=>c[lang])).map(name=><button key={name} onClick={()=>search(name)}><MapPin size={15}/>{name}</button>)}</>}
     </div>}
@@ -168,17 +171,24 @@ function Dashboard({demo,initial,configured,geocoder}:{demo:boolean;initial:Inci
      <button className="sheet-handle" aria-label={t('사건 목록 펼치기','事案一覧を展開','Expand incident list')} aria-expanded={sheet} onClick={()=>setSheet(!sheet)} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.dataset.y=String(e.clientY);}} onPointerUp={e=>{const diff=e.clientY-Number(e.currentTarget.dataset.y);if(Math.abs(diff)>20)setSheet(diff<0);}}><span/></button>
      {collapsed?<button className="collapse-button" onClick={()=>setCollapsed(false)} aria-label={t('사이드바 펼치기','一覧を展開','Expand sidebar')}><ChevronRight size={17}/></button>:<>
       <div className="side-intro"><div className="eyebrow"><span/> FOOD SAFETY MAP</div><button className="collapse-button" onClick={()=>setCollapsed(true)} aria-label={t('사이드바 접기','一覧を格納','Collapse sidebar')}><ChevronLeft size={17}/></button><h1>{t('일본 음식점 위생지도','日本食品衛生マップ','Japan food hygiene map')}</h1><p>{t('일본 여행, 식사 전 확인하는 위생 정보','日本旅行の食事前に確認できる衛生情報','Check food hygiene before you dine in Japan')}</p></div>
-      <div className="scope"><span className="scope-icon"><Compass size={19}/></span><span><small>{t('현재 지도 영역','現在の地図範囲','Current map area')}</small><strong>{t('등록 사건','登録事案','Recorded incidents')}</strong></span><b>{visible.length}<small>{t('건','件','')}</small></b></div>
+      {noticeArea===undefined&&<><div className="scope"><span className="scope-icon"><Compass size={19}/></span><span><small>{t('현재 지도 영역','現在の地図範囲','Current map area')}</small><strong>{t('등록 사건','登録事案','Recorded incidents')}</strong></span><b>{visible.length}<small>{t('건','件','')}</small></b></div>
       <div className="side-controls"><div className="side-row"><h2>{t('음식점 종류','飲食店の種類','Restaurant types')}</h2><button className={`filter-button ${filters?'on':''}`} onClick={()=>setFilters(!filters)} aria-expanded={filters}><SlidersHorizontal size={15}/>{t('필터','絞り込み','Filters')}{active>0&&<b>{active}</b>}</button></div>
        <div className="chips"><button className={!cat.length?'picked':''} onClick={()=>setCat([])}>{t('전체','すべて','All')}</button>{quick.map(k=><button key={k} className={cat.includes(k)?'picked':''} aria-pressed={cat.includes(k)} onClick={()=>toggle(k,cat,setCat)}><FoodIcon category={k} size={16}/>{categories[k][lang]}</button>)}</div>
        {filters&&filterPanel}
       </div>
       <div className="list-heading"><div><h2>{t('최근 사건','最近の事案','Recent incidents')}</h2><span>{byPlace.length}</span></div><label><ArrowDownUp size={13}/><select aria-label={t('정렬','並べ替え','Sort')} value={sort} onChange={e=>{setSort(e.target.value);if(e.target.value==='distance'&&!position)locate();}}><option value="latest">{t('최신순','新着順','Latest')}</option><option value="distance">{t('거리순','距離順','Distance')}</option><option value="count">{t('사건 수순','事案件数順','Incident count')}</option></select></label></div>
       <div className="incident-list">{api.isFetching&&!all.length?<><div className="skeleton"/><div className="skeleton"/></>:api.isError?<div className="empty"><p>{t('사건 정보를 불러오지 못했습니다.','事案情報を取得できませんでした。','Incidents could not be loaded.')}</p><button className="subtle" onClick={()=>api.refetch()}>{t('다시 시도','再試行','Retry')}</button></div>:byPlace.length?byPlace.map(i=>card(i)):<div className="empty"><ShieldCheck size={26}/><p>{empty}</p>{active>0&&<button className="subtle" onClick={clear}>{t('필터 초기화','条件をリセット','Reset filters')}</button>}</div>}{api.data?.truncated&&<p className="muted">{t('결과 일부가 표시됩니다. 지도 범위를 좁혀 주세요.','一部の結果を表示しています。地図の範囲を狭めてください。','Partial results. Narrow the map extent.')}</p>}</div>
+      </>}
+      {noticeArea!==undefined&&<section id="area-notice-results" className="notice-panel" aria-labelledby="area-notice-title">
+       <div className="list-heading"><h2 id="area-notice-title">{t('이 지역 공식 공지','この地域の公式情報','Official notices in this area')}</h2><button className="square" aria-label={t('공지 검색 닫기','公式情報の検索を閉じる','Close notice search')} onClick={()=>setNoticeArea(undefined)}><X size={16}/></button></div>
+       <div className="incident-list"><AreaNoticeResults lang={lang} data={areaNotices.data} failed={areaNotices.isError} retry={()=>void areaNotices.refetch()}/></div>
+      </section>}
       <div className="side-footer"><Info size={15}/><a href="/information">{t('데이터 출처 및 등록 기준','データ出典と掲載基準','Sources and publication criteria')}</a><ArrowUpRight size={13}/></div>
      </>}
     </aside>
-    <div className="map-shell"><MapView incidents={matching} lang={lang} dark={dark} selected={selected} onSelect={choose} focus={focus} onBounds={updateBounds} location={position} mode={mode} setMode={setMode} onReset={locate} onRefresh={area=>{if(!demo&&configured)void api.refetch();setNoticeArea(area.map(n=>n.toFixed(6)).join(','));}}/>
+    <div className="map-shell"><MapView incidents={matching} lang={lang} dark={dark} selected={selected} onSelect={choose} focus={focus} onBounds={updateBounds} location={position} mode={mode} setMode={setMode} onReset={locate} onRefresh={area=>{setCollapsed(false);setSheet(true);setSelected(undefined);setSuggest(false);
+      const box=area.map(n=>n.toFixed(6)).join(',');
+      if(box===noticeArea){void areaNotices.refetch();}else{setNoticeArea(box);}}}/>
      <div className="map-top"><div className="mode-switch">{(['food','issue','heat'] as const).map((m,i)=>{const Icon=[Utensils,ShieldCheck,BarChart3][i];return <button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}><Icon size={15}/>{i===0?t('음식점별','店舗別','By restaurant'):i===1?t('위생 문제별','問題別','By issue'):t('히트맵','ヒートマップ','Heatmap')}</button>;})}</div></div>
      <div className="city-links"><span><LocateFixed size={14}/>{t('주요 도시','主要都市','Popular cities')}</span>{cities.slice(0,10).map(([ko,ja,en,lng,lat])=><button key={en} onClick={()=>{setQuery('');fly(lng,lat,8.6);}}>{[ko,ja,en][lang]}</button>)}</div>
      <div className="mobile-quick">{quick.map(k=><button key={k} aria-pressed={cat.includes(k)} onClick={()=>toggle(k,cat,setCat)}><FoodIcon category={k} size={17}/>{categories[k][lang]}</button>)}<button onClick={()=>{setSheet(true);setFilters(true);}}><SlidersHorizontal size={16}/>{t('필터','絞り込み','Filters')}</button></div>
@@ -200,7 +210,6 @@ function Dashboard({demo,initial,configured,geocoder}:{demo:boolean;initial:Inci
   </main>
   <nav className="mobile-nav" aria-label={t('하단 메뉴','下部メニュー','Bottom navigation')}>{tabs.map(([id,Icon,label])=><button key={id} className={tab===id?'active':''} onClick={()=>changeTab(id)}><Icon size={19}/>{label}</button>)}</nav>
   {dialog&&<Intake kind={dialog} demo={demo} lang={lang} selected={primary?.place} onClose={()=>setDialog(undefined)}/>}
-  {noticeArea!==undefined&&<AreaNoticeDialog lang={lang} data={areaNotices.data} failed={areaNotices.isError} onClose={()=>setNoticeArea(undefined)}/>}
   {message&&<div className="toast" role="status">{message}</div>}
  </div>;
 }

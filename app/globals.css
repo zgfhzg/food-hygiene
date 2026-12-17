@@ -18,4 +18,15 @@ dialog.intake{border:1px solid var(--line);color:var(--ink);margin:auto;box-shad
 .requery{padding:6px 10px;color:var(--body);font-size:10px;font-weight:680;border:1px solid var(--line);white-space:nowrap}.requery:hover{color:var(--blue);background:var(--blue-bg)}
 @media(max-width:760px){.requery{left:9px;top:82px;transform:none;font-size:9px}}
 .location-picker{width:100%;height:190px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#dfeaf0}
-.area-notices h2{padding-right:26px}.area-notices details{margin-top:13px}.area-notices details ul,.notice-results{padding-left:20px}.area-notices li{margin:6px 0;overflow-wrap:anywhere}.notice-results a{color:var(--blue);font-weight:680}.notice-results a:hover{text-decoration:underline}.notice-results small{display:block;margin:4px 0 12px;color:var(--muted)}.requery:disabled{opacity:.55;cursor:default}
+.requery:disabled{opacity:.55;cursor:default}
+.search-box .search-submit{flex-shrink:0;padding:5px;border-radius:6px;background:var(--blue-bg);color:var(--blue)}
+.notice-panel{display:flex;flex:1;min-height:0;flex-direction:column;border-top:1px solid var(--line)}
+.notice-panel .list-heading{padding-top:8px;padding-bottom:8px}
+.area-results{display:grid;gap:10px;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.area-results summary{cursor:pointer;color:var(--muted)}
+.area-results details ul,.area-results .notice-results{margin:6px 0;padding-left:18px}
+.area-results li{margin:6px 0}
+.area-results li a{color:var(--blue)}
+.area-results li a:hover{text-decoration:underline}
+.area-results li small{display:block;color:var(--muted)}
+@media(max-width:760px){.sidebar:not(.expanded) .notice-panel{flex:none}}

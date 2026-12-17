@@ -182,5 +182,5 @@ export async function findAreaNotices(bounds:Bounds):Promise<AreaNotices>{
  }
  return {regions,uncovered:regions.filter(region=>!selected.some(source=>source.region===region)),
   items:[...items.values()].sort((a,b)=>(b.date??'').localeCompare(a.date??'')).slice(0,25),
-  sources:sources.map(({source,state,cached,checkedAt})=>({name:source.name,region:source.region,state,cached,checkedAt}))};
+  sources:sources.map(({source,state,cached,checkedAt})=>({name:source.name,url:source.url,region:source.region,state,cached,checkedAt}))};
 }

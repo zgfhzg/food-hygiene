@@ -35,18 +35,41 @@ test('search button sends current map bounds and opens separately labeled offici
  let requestedArea='';
  await page.route('**/api/area-notices?*',route=>{
   requestedArea=new URL(route.request().url()).searchParams.get('bbox')??'';
-  return route.fulfill({json:{regions:['東京都'],uncovered:[],items:[{title:'テスト用の公式情報リンク',source:'テスト',url:'https://example.invalid/fixture',regions:['東京都'],date:null}],sources:[{name:'テスト',state:'ok',cached:true,checkedAt:'2025-02-05T00:00:00Z'}]}});
+  return route.fulfill({json:{regions:['東京都'],uncovered:[],items:[{title:'テスト用の公式情報リンク',source:'テスト',url:'https://example.invalid/fixture',regions:['東京都'],date:null}],sources:[{name:'テスト',url:'https://example.invalid/source',state:'ok',cached:true,checkedAt:'2025-02-05T00:00:00Z'}]}});
  });
  await page.goto('/?lng=139.70&lat=35.68&z=10');
- await page.getByRole('button',{name:'현 지도에서 다시 검색'}).click({timeout:18000});
- const dialog=page.getByRole('dialog',{name:'지도 영역의 공식 공지'});
- await expect(dialog.getByRole('link',{name:'テスト用の公式情報リンク'})).toBeVisible();
- await expect(dialog.getByText(/임시 저장 결과/)).toBeVisible();
+ await page.getByRole('button',{name:'이 지역 공식 공지 검색'}).click({timeout:18000});
+ const results=page.getByRole('region',{name:'이 지역 공식 공지'});
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(results.getByRole('link',{name:'テスト用の公式情報リンク'})).toBeVisible();
+ await results.getByText('검색한 출처').click();
+ await expect(results.getByText(/임시 저장 결과/)).toBeVisible();
  const [west,south,east,north]=requestedArea.split(',').map(Number);
  expect(west).toBeLessThan(139.7);
  expect(east).toBeGreaterThan(139.7);
  expect(south).toBeLessThan(35.68);
  expect(north).toBeGreaterThan(35.68);
- await dialog.getByRole('button',{name:'닫기'}).click();
- await expect(dialog).toHaveCount(0);
+ await results.getByRole('button',{name:'공지 검색 닫기'}).click();
+ await expect(results).toHaveCount(0);
+});
+
+test('mobile shows an external source search when the area has no notices',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.route('**/api/area-notices?*',route=>route.fulfill({json:{
+  regions:['東京都'],uncovered:[],items:[],
+  sources:[{name:'Fixture',url:'https://example.invalid/source',state:'restricted',cached:false,checkedAt:'2025-02-05T00:00:00Z'}],
+ }}));
+ await page.goto('/?lng=139.70&lat=35.68&z=10');
+ await page.getByRole('button',{name:'이 지역 공식 공지 검색'}).click({timeout:18000});
+ const results=page.getByRole('region',{name:'이 지역 공식 공지'});
+ await expect(results.getByRole('status')).toHaveText('출처에 연결하지 못했습니다');
+ const fallback=results.getByRole('link',{name:'공식 사이트에서 더 검색'});
+ await expect(fallback).toBeVisible();
+ expect(new URL((await fallback.getAttribute('href'))!).searchParams.get('q')).toContain('東京都');
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+
+ await page.getByRole('textbox',{name:'통합 검색'}).fill('도쿄');
+ await page.getByRole('button',{name:'검색',exact:true}).click();
+ await expect(results).toHaveCount(0);
+ await expect(page.locator('.incident-list').getByText('샘플 라멘 도쿄점')).toBeVisible();
 });

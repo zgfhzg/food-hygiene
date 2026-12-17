@@ -134,7 +134,7 @@ export default function MapView({incidents,lang,dark,selected,focus,onSelect,onB
   {<button className="requery" disabled={!gl||!mapReady} onClick={()=>{
     const b=gl?.getBounds();
     if(b)onRefresh([b.getWest(),b.getSouth(),b.getEast(),b.getNorth()]);
-   }}><RotateCcw size={13}/>{text('현 지도에서 다시 검색','この地図範囲で検索','Search this area')}</button>}
+   }}><RotateCcw size={13}/>{text('이 지역 공식 공지 검색','この地域の公式情報を検索','Search official notices here')}</button>}
   <div className="legend"><button aria-expanded={legend} onClick={()=>setLegend(!legend)}><span>{mode==='heat'?<Flame size={15}/>:<span className="legend-key"/>}{text('지도 범례','地図の凡例','Map legend')}</span><ChevronDown size={15}/></button>
    {legend&&(mode==='heat'?<p>{text('색상은 등록 사건 밀집도를 표시합니다. 색상이 없는 곳에는 필터에 맞는 등록 자료가 없습니다.','色は登録事案の密度を表します。無着色の地域には該当データがありません。','Color shows recorded incident density. Unshaded areas have no matching records.')}</p>:<ul>{(Object.keys(statuses) as (keyof typeof statuses)[]).map(s=><li key={s}><i style={{color:colors[s]}}><StatusIcon value={s}/></i>{statuses[s][lang]}</li>)}</ul>)}
   </div>
