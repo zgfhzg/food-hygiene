@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js';
 import {cookies} from 'next/headers';
-export const isDemo=()=>process.env.APP_MODE==='demo'||(!process.env.APP_MODE&&process.env.NODE_ENV==='development');
+export const isDemo=()=>process.env.APP_MODE==='demo';
 export function db(service=false){
  const url=process.env.SUPABASE_URL;
  const key=service?process.env.SUPABASE_SERVICE_ROLE_KEY:process.env.SUPABASE_PUBLISHABLE_KEY;

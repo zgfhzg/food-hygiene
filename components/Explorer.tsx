@@ -4,7 +4,7 @@ import {useEffect,useMemo,useState} from 'react';
 import {keepPreviousData,QueryClient,QueryClientProvider,useQuery} from '@tanstack/react-query';
 import {AnimatePresence,motion} from 'framer-motion';
 import {ArrowDownUp, ArrowRight, ArrowUpRight, BarChart3, Bookmark, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Compass, ExternalLink, FlaskConical, Globe2, Info, List, LocateFixed, Map as MapIcon, MapPin, Moon, Navigation, Plus, Search, Settings, Share2, ShieldCheck, SlidersHorizontal, Sun, UserRound, Utensils, X} from 'lucide-react';
-import {categories,issues,cities,colors,notice,prefectures,status,statuses,km,type Incident,type Lang} from '../lib/catalog';
+import {categories,issues,cities,colors,notice,prefectures,prefectureKo,status,statuses,km,type Incident,type Lang} from '../lib/catalog';
 import {FoodIcon,IssueIcon} from './Icons';
 import type {Bounds,View,MapMode} from './MapView';
 import Intake from './Intake';
@@ -65,14 +65,14 @@ function Dashboard({demo,initial,configured,geocoder}:{demo:boolean;initial:Inci
   if(!response.ok)return [];
   return (await response.json()).items as {place_name:string;center:[number,number]}[];
  }});
- const all=demo?initial:api.data?.items??[];
+ const all=api.data?.items??initial;
  const locationResults=cities.filter(c=>debounced&&c.slice(0,3).some(n=>String(n).toLowerCase().includes(debounced.toLowerCase())));
  const matching=useMemo(()=>{
   const counts=new Map<string,number>();
   for(const i of all)counts.set(i.place.id,(counts.get(i.place.id)??0)+1);
   return all.filter(i=>{
    const p=i.place,term=debounced.toLowerCase();
-   const hay=[...p.name,p.address,p.prefecture,p.brand,p.branch,...i.title].join(' ').toLowerCase();
+   const hay=[...p.name,p.address,p.prefecture,prefectureKo(p.prefecture),p.brand,p.branch,...i.title].join(' ').toLowerCase();
    if(term&&!hay.includes(term)&&!cities.some(c=>c.slice(0,3).some(n=>String(n).toLowerCase().includes(term))&&km([p.lng,p.lat],[c[3],c[4]])<25))return false;
    if(cat.length&&!cat.includes(p.category)||tags.length&&!i.types.some(x=>tags.includes(x)))return false;
    if(pref&&p.prefecture!==pref)return false;

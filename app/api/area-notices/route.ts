@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from 'next/server';
+import {findKoreanNews} from '../../../lib/korean-news';
 import {findAreaNotices} from '../../../lib/area-notice-server';
 
 export const runtime='nodejs';
@@ -11,5 +12,7 @@ export async function GET(request:NextRequest){
  }
  const [w,s,e,n]=bounds;
  if(w< -180||e>180||s< -90||n>90||w>=e||s>=n)return NextResponse.json({error:'Invalid bbox'},{status:400});
- return NextResponse.json(await findAreaNotices([w,s,e,n]),{headers:{'Cache-Control':'private, no-store'}});
+ const notices=await findAreaNotices([w,s,e,n]);
+ if(notices.regions.length)notices.koreanNews=await findKoreanNews(notices.regions);
+ return NextResponse.json(notices,{headers:{'Cache-Control':'private, no-store'}});
 }
